@@ -3,7 +3,7 @@
 <title>Project 4 - Shipment Manager</title>
 <script src="xlsx.full.min.js"></script>
 <script src="config.js"></script>
-<script src="schedule.js?v=5"></script>
+<script src="schedule.js?v=6"></script>
 <script>if(typeof XLSX==='undefined'){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';document.head.appendChild(s)}</script>
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px Calibri,"Segoe UI",Arial,sans-serif;background:#f3f5f9;color:#1f2937}
@@ -83,7 +83,7 @@ function parseAll(a){const sc={},dr=a.map((r,i)=>r.some(c=>DAYS.includes(cl(c).t
    if(CODE.test(v)){if(!day[ci])return;const o=sc[v]||(sc[v]={days:[],area:''});if(!o.days.includes(day[ci]))o.days.push(day[ci]);o.area=ar[ci]||o.area}else ar[ci]=nArea(v)})});return sc}
 function parseJed(a){const hi=a.findIndex(r=>r.filter(c=>cl(c)&&!CODE.test(ncell(c))).length>=2);if(hi<0)return{};const dr={};
  a.slice(hi+1).forEach(r=>r.forEach((c,ci)=>{const v=ncell(c);if(CODE.test(v)&&cl(a[hi][ci]))dr[v]=cl(a[hi][ci]).toUpperCase()}));return dr}
-function parseFlat(a){const isP=x=>['ph','phnumber','pharmacy','pharmacynumber','plant','shiptoparty','code','phno'].includes(x),hi=a.findIndex(r=>r.map(nk).some(isP));if(hi<0)throw new Error('No schedule found. Use the schedule layout (day names with pharmacy numbers below), or a table with columns: PH, Area, Day, Driver.');
+function parseFlat(a){const isP=x=>['ph','phnumber','pharmacy','pharmacynumber','plant','shiptoparty','code','phno'].includes(x),hi=a.findIndex(r=>r.map(nk).filter(isP).length===1);if(hi<0)throw new Error('No schedule found. Use the schedule layout (day names with pharmacy numbers below), or a table with columns: PH, Area, Day, Driver.');
  const h=a[hi].map(nk),pc=h.findIndex(isP),ac=h.findIndex(x=>['area','areaname','region'].includes(x)),dc=h.findIndex(x=>['day','days','shipmentday','shipmentdays','shipday'].includes(x)),vc=h.findIndex(x=>['driver','drivername'].includes(x)),sc={},dr={};
  a.slice(hi+1).forEach(r=>{const p=ncell(r[pc]);if(!CODE.test(p))return;const days=[];if(dc>=0)cl(r[dc]).toLowerCase().split(/[^a-z]+/).forEach(t=>{if(t.length>=3){const d=DAYS.find(x=>x.startsWith(t.slice(0,3)));if(d&&!days.includes(d))days.push(d)}});
   sc[p]={days,area:ac>=0?nArea(r[ac]):''};if(vc>=0&&cl(r[vc]))dr[p]=cl(r[vc]).toUpperCase()});return{sc,dr}}
@@ -140,7 +140,7 @@ function syHtml(){if(!SU())return'Data is saved in <b>this browser only</b> (Goo
  return(SY.ok===true?'&#9729; ':'&#9888; ')+(SY.m||'Connecting to the Google Sheet...')}
 function sy(m,ok){SY.m=m;SY.ok=ok;['sy','sy2'].forEach(i=>{const e=$(i);if(e)e.innerHTML=syHtml()})}
 const post=a=>fetch(SU(),{method:'POST',body:JSON.stringify(Object.assign({key:SK()},a))}).then(r=>r.json());
-const packState=()=>JSON.stringify({sched:S.sched,drivers:S.drivers,phs:S.phs,hist:S.hist.slice(0,5),active:S.active,reasons:S.reasons,audit:S.audit.slice(0,150),areaDays:S.areaDays});
+const packState=()=>JSON.stringify({sched:S.sched,drivers:S.drivers,phs:S.phs,hist:S.hist.slice(0,5),active:S.active,reasons:S.reasons,audit:S.audit.slice(0,150),areaDays:S.areaDays,drvVer:S.drvVer});
 const fail=j=>sy(j&&j.error==='Bad pharmacy code'?'The Google script is OLD. Paste the new Code.gs in Apps Script and deploy a New version.':'Google Sheet error: '+((j&&j.error)||'no answer')+(j&&j.error==='Wrong key'?' (check the secret key on the Home page)':''),false);
 async function flush(){if(!SU()||!SK())return false;
  try{while(S.q.length){const op=S.q[0],j=await post(op.t==='add'?{action:'p4_add',items:op.items}:op.t==='del'?{action:'p4_del',items:op.items}:{action:'p4_upd',updates:op.items});if(!j||!j.ok){fail(j);return false}S.q.shift();save()}
@@ -151,7 +151,7 @@ async function sync(){if(!SU()||!SK()||SY.busy)return;SY.busy=true;
   if(!Array.isArray(j.orders)){sy('The Google script is OLD. Paste the new Code.gs in Apps Script and deploy a New version.',false);return}
   SY.ver=j.version||'';if(S.q.length||S.sd)return;const before=JSON.stringify([S.orders,S.sched,S.phs,S.reasons,S.areaDays,S.active,S.hist.length]);
   S.orders=j.orders.map(r=>({id:'D'+r.del,del:String(r.del),wh:String(r.wh||''),ph:String(r.ph||''),added:String(r.at||''),by:r.by||'',status:r.status==='S'?'S':'R',reason:r.reason||'',doneAt:String(r.doneAt||''),doneBy:r.doneBy||''}));
-  if(j.state){const st=JSON.parse(j.state);['sched','drivers','phs','hist','active','reasons','audit','areaDays'].forEach(k=>{if(st[k]!==undefined)S[k]=st[k]});S.areaDays=S.areaDays||{}}
+  if(j.state){const st=JSON.parse(j.state);['sched','drivers','phs','hist','active','reasons','audit','areaDays','drvVer'].forEach(k=>{if(st[k]!==undefined)S[k]=st[k]});S.areaDays=S.areaDays||{}}
   save();sy('Google Sheet connected \u2714 '+new Date().toLocaleTimeString()+' - data is shared and safe.',true);
   if(before!==JSON.stringify([S.orders,S.sched,S.phs,S.reasons,S.areaDays,S.active,S.hist.length]))render()}
  catch(e){sy('No internet: using the copy saved in this browser.',false)}finally{SY.busy=false}}
@@ -291,7 +291,12 @@ function togPH(p){const x=S.phs[p];x.active=x.active===false;log(x.active?'PH ac
 function applySch(h){S.sched=h.sched;S.drivers=h.drivers;S.active=h.id;Object.entries(h.sched).forEach(([p,s])=>{const x=S.phs[p]||(S.phs[p]={active:true});if(!x.manual)x.area=s.area})}
 async function schedFile(f){if(!f)return;const out=$('sp');
  try{const sh=await readSheets(f),k=n=>Object.keys(sh).find(x=>x.trim().toUpperCase()===n);let sc,dr={};
-  if(k('ALL')){sc=parseAll(sh[k('ALL')]);dr=k('JED')?parseJed(sh[k('JED')]):{}}else{const r=parseFlat(sh[Object.keys(sh)[0]]);sc=r.sc;dr=r.dr}
+  if(k('ALL')){sc=parseAll(sh[k('ALL')]);dr=k('JED')?parseJed(sh[k('JED')]):{}}else{let r=null;try{r=parseFlat(sh[Object.keys(sh)[0]])}catch(e){}
+   if(r&&Object.keys(r.sc).length){sc=r.sc;dr=r.dr}
+   else{const dj=Object.values(sh).map(parseJed).find(m=>Object.keys(m).length>=5);
+    if(!dj)throw new Error('No schedule or driver list found in this file. Sheets: '+Object.keys(sh).join(', '));
+    const nm=[...new Set(Object.values(dj))];pendSch={dr:dj,name:f.name,driversOnly:true};
+    out.innerHTML='<div class="m"><b>Driver list</b> found: <b>'+Object.keys(dj).length+' pharmacies</b>, <b>'+nm.length+' drivers</b> ('+esc(nm.join(', '))+').<br>This changes the drivers in <b>Project 4</b>. (For Project 1 and 2 use Home &rarr; Admin &rarr; Driver update.)</div><div class="row"><button class="b" onclick="applyDrvFile()">Apply this driver list (replaces all drivers)</button></div>';return}}
   const n=Object.keys(sc).length;if(!n)throw new Error('No pharmacies found. Sheets in file: '+Object.keys(sh).join(', '));
   const dc={};Object.values(sc).forEach(x=>x.days.forEach(y=>dc[y]=(dc[y]||0)+1));pendSch={sc,dr,name:f.name};
   out.innerHTML='<div class="m"><b>'+n+' PH</b> found &middot; '+Object.keys(dr).length+' with a driver &middot; per day: '+(Object.entries(dc).map(([a,b])=>a.slice(0,3)+' '+b).join(', ')||'no days in file')+'<br>Pharmacy numbers without P (10, 110) were changed to P010, P110.</div><div class="row"><button class="b" onclick="setSch(0)">Replace: set as ACTIVE schedule</button><button class="o" onclick="setSch(1)">Merge: add / correct only these PH</button></div>'}
@@ -303,6 +308,11 @@ function setSch(merge){let sched=pendSch.sc,drivers=pendSch.dr;
  S.hist.unshift(h);applySch(h);log(merge?'Schedule merged':'Schedule activated',h.name);dirty();pendSch=null;render()}
 function restoreSch(id){const h=S.hist.find(x=>x.id===id);if(h&&confirm('Restore "'+h.name+'" as the active schedule?')){applySch(h);log('Schedule restored',h.name);dirty();render()}}
 function bk(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='shipment_backup_'+ymd(new Date())+'.json';a.click()}
-ensureSched();render();sync();
+function mkPH(p){if(!S.phs[p])S.phs[p]={active:true,area:(MM[p]||{}).region||'JEDDAH'}}
+function applyDrvUpdate(){const u=window.DRIVER_UPDATE;if(!u||S.drvVer===u.id)return;S.drivers=Object.assign({},u.map);S.drvVer=u.id;Object.keys(u.map).forEach(mkPH);
+ log('Drivers updated',u.id+': '+Object.keys(u.map).length+' pharmacies, '+new Set(Object.values(u.map)).size+' drivers');dirty()}
+function applyDrvFile(){if(!pendSch||!pendSch.driversOnly)return;if(!confirm('Replace ALL drivers with this list ('+Object.keys(pendSch.dr).length+' pharmacies)? Pharmacies that are not in the list will have no driver.'))return;
+ S.drivers=Object.assign({},pendSch.dr);Object.keys(S.drivers).forEach(mkPH);log('Drivers updated',pendSch.name+': '+Object.keys(S.drivers).length+' pharmacies');dirty();pendSch=null;render()}
+ensureSched();applyDrvUpdate();render();sync();
 if(window.Shared)Shared.sync().then(()=>{MM=Shared.merged();render()});
 </script></body></html>

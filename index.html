@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Logistics Tools - Maruf Hasan</title>
 <script src="config.js"></script>
-<script src="schedule.js?v=5"></script>
+<script src="schedule.js?v=6"></script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Calibri, Segoe UI, Arial, sans-serif; background: #f3f5f9; color: #1f2937; }
@@ -108,6 +108,14 @@
   </div>
 
   <div class="card">
+    <h3>&#128666; Driver update</h3>
+    <div class="note">New driver list (<b id="duId"></b>): <b id="duN"></b> pharmacies, <b id="duD"></b> drivers. Press the button <b>once</b> to put it into the shared list and the Google Sheet. After that, Project 1, Project 2 and Project 4 show the new drivers on every computer.</div>
+    <div id="duState" class="note" style="margin:10px 0;font-weight:600"></div>
+    <button class="b1" onclick="applyDrivers()">Apply new drivers (all projects)</button>
+    <div id="duMsg" class="note" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
     <h3>&#9729; Online pharmacy list (Google Sheet)</h3>
     <div class="note">The pharmacy list is kept in your Google Sheet, so every computer sees the same list. Pharmacies you add here are saved there automatically and used by Project 1 and Project 2.</div>
     <div class="stats">
@@ -151,7 +159,32 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 
 window.onSharedStatus = function (msg, ok) { const el = $('state'); if (el) { el.textContent = '\u2601 ' + msg; el.style.color = ok ? '#2e8b57' : '#b45309'; } refresh(); };
 
+function drvRefresh() {
+  const u = window.DRIVER_UPDATE; if (!u || !window.Shared) return;
+  $('duId').textContent = u.id;
+  $('duN').textContent = Object.keys(u.map).length;
+  $('duD').textContent = new Set(Object.values(u.map)).size;
+  const n = Shared.driverPlan().length, e = $('duState');
+  e.textContent = n ? '\u23F3 ' + n + ' pharmacies still show an old driver. Press the button below.' : '\u2714 Up to date: all projects already show the new drivers.';
+  e.style.color = n ? '#b45309' : '#2e8b57';
+}
+function applyDrivers() {
+  const n = Shared.driverPlan().length;
+  if (!n) return alert('Already up to date.');
+  if (Shared.online() && !Shared.getKey()) return alert('Save the secret key first (in the box below), so the change reaches the Google Sheet.');
+  if (!confirm('Change the driver of ' + n + ' pharmacies for ALL projects?')) return;
+  const m = $('duMsg'); m.style.color = '#566074'; m.textContent = 'Working...';
+  Shared.applyDriverUpdate((d, t) => { m.textContent = 'Saving ' + d + ' / ' + t + ' - please keep this page open'; }).then(r => {
+    m.style.color = r.failed ? '#b45309' : '#2e8b57';
+    m.textContent = r.failed
+      ? '\u26A0 ' + r.done + ' saved online, ' + r.failed + ' could only be saved on this computer. ' + (Shared.online() ? 'Press the button again to retry.' : 'The Google Sheet is not set up here.')
+      : '\u2714 Done: ' + r.done + ' pharmacies updated everywhere.';
+    refresh();
+  });
+}
+
 function refresh() {
+  drvRefresh();
   if (!window.Shared) { $('msg').textContent = 'schedule.js was not found. Keep it next to this page.'; return; }
   renderAll();
   $('nBase').textContent = Shared.baseCount();
@@ -285,7 +318,7 @@ $('restore').addEventListener('change', e => {
   e.target.value = '';
 });
 
-$('ver').innerHTML = 'Page v8 &middot; Data script ' + (window.SHARED_VERSION ? window.SHARED_VERSION + ' \u2714' : '<b style="color:#c0392b">OLD - schedule.js was not updated</b>');
+$('ver').innerHTML = 'Page v9 &middot; Data script ' + (window.SHARED_VERSION ? window.SHARED_VERSION + ' \u2714' : '<b style="color:#c0392b">OLD - schedule.js was not updated</b>');
 refresh();
 try { if (sessionStorage.getItem('idxAdmin') === '1') adminShow(true); } catch (e) {}
 if (window.Shared) syncNow();
