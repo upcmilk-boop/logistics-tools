@@ -144,19 +144,44 @@ const packState=()=>JSON.stringify({sched:S.sched,drivers:S.drivers,phs:S.phs,hi
 const fail=j=>sy(j&&j.error==='Bad pharmacy code'?'The Google script is OLD. Paste the new Code.gs in Apps Script and deploy a New version.':'Google Sheet error: '+((j&&j.error)||'no answer')+(j&&j.error==='Wrong key'?' (check the secret key on the Home page)':''),false);
 async function flush(){if(!SU()||!SK())return false;
  try{while(S.q.length){const op=S.q[0],j=await post(op.t==='add'?{action:'p4_add',items:op.items}:op.t==='del'?{action:'p4_del',items:op.items}:{action:'p4_upd',updates:op.items});if(!j||!j.ok){fail(j);return false}S.q.shift();save()}
-  if(S.sd){const j=await post({action:'p4_state',state:packState()});if(!j||!j.ok){fail(j);return false}S.sd=false;save()}return true}
+  return true}
  catch(e){sy('No internet: your changes are saved here and will be sent automatically.',false);return false}}
-async function sync(){if(!SU()||!SK()||SY.busy)return;SY.busy=true;
+const STK=['sched','drivers','phs','hist','active','reasons','audit','areaDays','drvVer'];
+const clone=x=>JSON.parse(JSON.stringify(x===undefined?null:x));
+const sj=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,c)=>(a[c]=v[c],a),{}):v);
+const stClone=()=>{const o={};STK.forEach(k=>{if(S[k]!==undefined)o[k]=clone(S[k])});return o};
+const trimSt=m=>{m.hist=(m.hist||[]).slice(0,5);m.audit=(m.audit||[]).slice(0,150);return m};
+// B = what this computer last knew from Google, L = what is here now, V = what Google has now.
+// Every pharmacy is merged on its own, so a change made elsewhere is never wiped out by an older copy.
+function merge3(B,L,V){const o={};
+ STK.forEach(k=>{const b=B[k],l=L[k],v=V[k];
+  if(sj(l)===sj(b)){o[k]=v!==undefined?v:l;return}
+  if(sj(v)===sj(b)){o[k]=l;return}
+  if(['sched','drivers','phs','areaDays'].includes(k)){const r=Object.assign({},v||{});
+   new Set([...Object.keys(b||{}),...Object.keys(l||{})]).forEach(c=>{if(sj((l||{})[c])!==sj((b||{})[c])){if(l&&c in l)r[c]=l[c];else delete r[c]}});o[k]=r}
+  else if(k==='hist'){const ids=new Set((l||[]).map(h=>h.id));o[k]=(l||[]).concat((v||[]).filter(h=>!ids.has(h.id)))}
+  else if(k==='audit'){const key=a=>a.t+a.u+a.a+a.d,seen=new Set((b||[]).map(key));o[k]=(l||[]).filter(a=>!seen.has(key(a))).concat(v||[])}
+  else o[k]=l});
+ return o}
+async function sync(){if(!SU()||!SK())return;if(SY.busy){SY.again=true;return}SY.busy=true;SY.again=false;
  try{if(!await flush())return;const j=await post({action:'p4_get'});if(!j||!j.ok)return fail(j);
   if(!Array.isArray(j.orders)){sy('The Google script is OLD. Paste the new Code.gs in Apps Script and deploy a New version.',false);return}
-  SY.ver=j.version||'';if(S.q.length||S.sd)return;const before=JSON.stringify([S.orders,S.sched,S.phs,S.reasons,S.areaDays,S.active,S.hist.length]);
-  S.orders=j.orders.map(r=>({id:'D'+r.del,del:String(r.del),wh:String(r.wh||''),ph:String(r.ph||''),added:String(r.at||''),by:r.by||'',status:r.status==='S'?'S':'R',reason:r.reason||'',doneAt:String(r.doneAt||''),doneBy:r.doneBy||''}));
-  if(j.state){const st=JSON.parse(j.state);['sched','drivers','phs','hist','active','reasons','audit','areaDays','drvVer'].forEach(k=>{if(st[k]!==undefined)S[k]=st[k]});S.areaDays=S.areaDays||{}}
-  save();sy('Google Sheet connected \u2714 '+new Date().toLocaleTimeString()+' - data is shared and safe.',true);
-  if(before!==JSON.stringify([S.orders,S.sched,S.phs,S.reasons,S.areaDays,S.active,S.hist.length]))render()}
- catch(e){sy('No internet: using the copy saved in this browser.',false)}finally{SY.busy=false}}
+  SY.ver=j.version||'';const sig=()=>sj([S.orders,S.sched,S.phs,S.drivers,S.reasons,S.areaDays,S.active,S.hist.length]),before=sig();
+  if(!S.q.length)S.orders=j.orders.map(r=>({id:'D'+r.del,del:String(r.del),wh:String(r.wh||''),ph:String(r.ph||''),added:String(r.at||''),by:r.by||'',status:r.status==='S'?'S':'R',reason:r.reason||'',doneAt:String(r.doneAt||''),doneBy:r.doneBy||''}));
+  const srv=j.state?JSON.parse(j.state):null,L0=stClone();let merged;
+  if(!S.base)merged=(S.force||!srv)?L0:srv;else if(!srv)merged=L0;else merged=merge3(S.base,L0,srv);
+  trimSt(merged);
+  if(!srv||sj(merged)!==sj(srv)){const r=await post({action:'p4_state',state:JSON.stringify(merged)});if(!r||!r.ok)return fail(r)}
+  const nw=merge3(L0,stClone(),merged);STK.forEach(k=>{if(nw[k]!==undefined)S[k]=nw[k]});S.areaDays=S.areaDays||{};
+  S.base=clone(merged);S.force=false;S.sd=sj(stClone())!==sj(merged);save();
+  sy('Google Sheet connected \u2714 '+new Date().toLocaleTimeString()+' - data is shared and safe.',true);
+  if(!S.sd)note('Saved on the Google Sheet \u2714 '+new Date().toLocaleTimeString(),true);
+  if(applyDrvUpdate())syncSoon();
+  if(before!==sig()){if(tab==='sch'&&$('st'))drawPH();else render()}}
+ catch(e){sy('No internet: using the copy saved in this browser.',false)}finally{SY.busy=false;if(SY.again&&(SY.n=(SY.n||0)+1)<=3){SY.again=false;setTimeout(sync,300)}else if(!SY.again)SY.n=0}}
+function note(t,ok){const e=$('psave');if(e){e.textContent=t;e.style.color=ok?'#2e8b57':'#b45309'}}
 function syncSoon(){clearTimeout(stT);stT=setTimeout(sync,500)}
-function dirty(){S.sd=true;save();syncSoon()}
+function dirty(){S.sd=true;save();note('Saved on this computer \u2714 '+new Date().toLocaleTimeString()+(SU()&&SK()?' - sending to the Google Sheet...':''),true);syncSoon()}
 function qAdd(items){S.q.push({t:'add',items});save();syncSoon()}
 function qDel(items){S.q.push({t:'del',items});save();syncSoon()}
 function qUpd(items){S.q.push({t:'upd',items});save();syncSoon()}
@@ -168,7 +193,7 @@ function uploadAll(){if(!SU()||!SK())return alert('Google Sheet is not ready: it
  if(!confirm('Send all '+S.orders.length+' orders and the settings from this computer to the Google Sheet? Orders that are already in the sheet are kept as they are.'))return;
  const it=S.orders.map(o=>({del:o.del,wh:o.wh,ph:o.ph,by:o.by,at:o.added})),up=S.orders.filter(o=>o.status==='S'||o.reason).map(o=>({del:o.del,status:o.status,reason:o.reason||'',doneAt:o.doneAt||'',doneBy:o.doneBy||''}));
  S.q=[];for(let i=0;i<it.length;i+=400)S.q.push({t:'add',items:it.slice(i,i+400)});for(let i=0;i<up.length;i+=400)S.q.push({t:'upd',items:up.slice(i,i+400)});
- S.sd=true;save();sy('Uploading to the Google Sheet...',null);sync()}
+ S.sd=true;S.force=true;S.base=null;save();sy('Uploading to the Google Sheet...',null);sync()}
 /* ---------- Remaining + Shipment Dates (shared list view) ---------- */
 const FL={wh:'WH',area:'Area',driver:'Driver',reason:'Reason',next:'Date',done:'Completed on',sarea:'Area',sday:'Day'};
 const fv=(o,k)=>k==='next'?(o.nextL||'Unmapped'):(o[k]||'(none)');
@@ -271,14 +296,14 @@ function phBlock(el){RD=drawPH;const areas=[...new Set(Object.keys(S.phs).map(p=
  '<div class="row"><input id="phq" placeholder="Quick search: 30, P030, area or driver" value="'+esc(PHQ)+'" oninput="PHQ=this.value;drawPH()" style="min-width:260px">'+ms('sarea',areas)+ms('sday',DOW)+'<button class="o" onclick="clrPH()">Clear all</button><button class="o" onclick="copyPH()">Copy PH numbers shown</button></div><div id="phinfo"></div>'+
  '<div class="card" style="background:#f7f9fd;border:1.5px solid #1F3864;margin:10px 0"><h3 style="margin:0 0 8px">Change all <span id="bn">0</span> pharmacies shown, at once</h3>'+
  '<div class="row"><b>Days:</b><select id="bm"><option value="set">Replace days with</option><option value="add">Add these days</option><option value="del">Remove these days</option></select><span id="bd" class="dset">'+DOW.map(x=>'<label class="dchk"><input type="checkbox" value="'+x+'"> '+x.slice(0,3)+'</label>').join('')+'</span><button class="b" onclick="bulkDays()">Apply days</button><button class="o" onclick="bulkReset()">Back to the file schedule</button></div>'+
- '<div class="row"><b>Area:</b><input id="ba" size="12" placeholder="e.g. TAIF"><button class="o" onclick="bulkArea()">Set area</button><b>Driver:</b><input id="bv" size="12" placeholder="empty = no driver"><button class="o" onclick="bulkDrv()">Set driver</button><button class="o" onclick="bulkActive(true)">Activate all</button><button class="o" onclick="bulkActive(false)">Deactivate all</button></div></div><div id="st"></div>';drawPH()}
+ '<div class="row"><b>Area:</b><input id="ba" size="12" placeholder="e.g. TAIF"><button class="o" onclick="bulkArea()">Set area</button><b>Driver:</b><input id="bv" size="12" placeholder="empty = no driver"><button class="o" onclick="bulkDrv()">Set driver</button><button class="o" onclick="bulkActive(true)">Activate all</button><button class="o" onclick="bulkActive(false)">Deactivate all</button></div></div><div class="m" id="psave" style="min-height:20px"></div><div id="st"></div>';drawPH()}
 function drawPH(){if(!$('st'))return;const A=F.sarea||[],D=F.sday||[],af=afPH(),qm=phMatcher(PHQ),all=Object.keys(S.phs);
  const pool=af.ok.size?[...af.ok].filter(p=>S.phs[p]):all,miss=af.ok.size?[...af.ok].filter(p=>!S.phs[p]):[];
  SH=pool.filter(p=>{const ar=S.phs[p].area||(S.sched[p]||{}).area||'';return qm(p,ar,S.drivers[p]||'')&&(!A.length||A.includes(ar))&&(!D.length||effDays(p).some(x=>D.includes(x)))}).sort(phCmp);
  const bn=$('bn');if(bn)bn.textContent=SH.length;
  $('phinfo').innerHTML=(af.ok.size?'<div class="m"><b>'+af.ok.size+'</b> numbers entered &middot; <b>'+(af.ok.size-miss.length)+'</b> found'+(miss.length?' &middot; <b class="er">'+miss.length+' not in the pharmacy list</b>':'')+'</div>':'')+
   (miss.length?'<div class="nt"><b>Not in the list:</b> '+esc(miss.join(', '))+' <button class="s" onclick="addMissing()">Add these '+miss.length+' to the list</button> <span class="m">(uses the Area typed below, if any)</span></div>':'')+(af.bad.length?'<div class="m er">Not understood: '+esc(af.bad.join(', '))+'</div>':'');
- $('st').innerHTML='<div class="m"><b>'+SH.length+'</b> pharmacies shown (of '+all.length+')</div>'+tbl(['PH','Area','Sub-area','Driver','Shipping days (Sat ... Fri)','Status'],SH.slice(0,700).map(p=>{const x=S.phs[p];return'<tr><td><b>'+p+'</b></td><td><input value="'+esc(x.area||(S.sched[p]||{}).area||'')+'" size="12" onchange="setArea(\''+p+'\',this.value)"></td><td>'+esc(x.sub||'')+'</td><td><input value="'+esc(S.drivers[p]||'')+'" size="10" onchange="setDrv(\''+p+'\',this.value)"></td><td>'+dayBtns(p)+'</td><td><button class="s" onclick="togPH(\''+p+'\')">'+(x.active===false?'Inactive - activate':'Active')+'</button></td></tr>'}))}
+ $('st').innerHTML='<div class="m"><b>'+SH.length+'</b> pharmacies shown (of '+all.length+') &middot; <span style="color:#c0392b;font-weight:700">&#8634;</span> = days set by you (kept even when a new schedule file is loaded) &middot; no &#8634; = days come from the schedule file</div>'+tbl(['PH','Area','Sub-area','Driver','Shipping days (Sat ... Fri)','Status'],SH.slice(0,700).map(p=>{const x=S.phs[p];return'<tr><td><b>'+p+'</b></td><td><input value="'+esc(x.area||(S.sched[p]||{}).area||'')+'" size="12" onchange="setArea(\''+p+'\',this.value)"></td><td>'+esc(x.sub||'')+'</td><td><input value="'+esc(S.drivers[p]||'')+'" size="10" onchange="setDrv(\''+p+'\',this.value)"></td><td>'+dayBtns(p)+'</td><td><button class="s" onclick="togPH(\''+p+'\')">'+(x.active===false?'Inactive - activate':'Active')+'</button></td></tr>'}))}
 function clrPH(){PHAF='';PHQ='';F.sarea=[];F.sday=[];render()}
 function bulkLog(what,n){const L=SH;log('Bulk change',what+' for '+n+' PH ('+L.slice(0,5).join(', ')+(n>5?' ...':'')+')');dirty();drawPH()}
 function bulkDays(){const L=SH.slice();if(!L.length)return alert('No pharmacies are shown.');const dd=[...document.querySelectorAll('#bd input:checked')].map(c=>c.value),m=$('bm').value;
@@ -313,7 +338,7 @@ function addPH(){const p=normPH($('np').value),a=nArea($('na').value)||(MM[p]||{
 const DOW=['saturday','sunday','monday','tuesday','wednesday','thursday','friday'];
 function effDays(p){const x=S.phs[p]||{},s=S.sched[p]||{};if(Array.isArray(x.days))return x.days;if(x.day)return[x.day];if(s.days&&s.days.length)return s.days;return(S.areaDays||{})[x.area||s.area||(MM[p]||{}).region||'']||[]}
 function dayBtns(p){const cur=effDays(p),own=Array.isArray((S.phs[p]||{}).days);return DOW.map(d=>'<button class="dbt'+(cur.includes(d)?' on':'')+'" onclick="togDay(\''+p+'\',\''+d+'\')" title="'+d+'">'+d.slice(0,2)+'</button>').join('')+(own?'<button class="dbt rs" onclick="resetDays(\''+p+'\')" title="Go back to the schedule">&#8634;</button>':'')}
-function togDay(p,d){const x=S.phs[p];const cur=effDays(p).slice(),i=cur.indexOf(d);if(i<0)cur.push(d);else cur.splice(i,1);x.days=cur;log('PH days',p+': '+(cur.join(',')||'none'));dirty();afterEdit()}
+function togDay(p,d){const x=S.phs[p];const cur=effDays(p).slice(),i=cur.indexOf(d);if(i<0)cur.push(d);else cur.splice(i,1);x.days=DOW.filter(d=>cur.includes(d));log('PH days',p+': '+(cur.join(',')||'none'));dirty();afterEdit()}
 function resetDays(p){delete S.phs[p].days;log('PH days reset',p);dirty();afterEdit()}
 function setArea(p,v){S.phs[p].area=nArea(v);S.phs[p].manual=true;log('PH area',p+' = '+v);dirty()}
 function togPH(p){const x=S.phs[p];x.active=x.active===false;log(x.active?'PH activated':'PH deactivated',p);dirty();afterEdit()}
@@ -336,12 +361,12 @@ function setSch(merge){let sched=pendSch.sc,drivers=pendSch.dr;
  if(!confirm(merge?'Add / correct '+Object.keys(pendSch.sc).length+' pharmacies in the current schedule? All other pharmacies stay as they are.':'Set "'+h.name+'" as the ACTIVE schedule? It replaces the whole schedule. Shipped history is not changed.'))return;
  S.hist.unshift(h);applySch(h);log(merge?'Schedule merged':'Schedule activated',h.name);dirty();pendSch=null;render()}
 function restoreSch(id){const h=S.hist.find(x=>x.id===id);if(h&&confirm('Restore "'+h.name+'" as the active schedule?')){applySch(h);log('Schedule restored',h.name);dirty();render()}}
-function bk(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='shipment_backup_'+ymd(new Date())+'.json';a.click()}
+function bk(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(Object.assign({},S,{base:null,force:false}))],{type:'application/json'}));a.download='shipment_backup_'+ymd(new Date())+'.json';a.click()}
 function mkPH(p){if(!S.phs[p])S.phs[p]={active:true,area:(MM[p]||{}).region||'JEDDAH'}}
-function applyDrvUpdate(){const u=window.DRIVER_UPDATE;if(!u||S.drvVer===u.id)return;S.drivers=Object.assign({},u.map);S.drvVer=u.id;Object.keys(u.map).forEach(mkPH);
- log('Drivers updated',u.id+': '+Object.keys(u.map).length+' pharmacies, '+new Set(Object.values(u.map)).size+' drivers');dirty()}
+function applyDrvUpdate(){const u=window.DRIVER_UPDATE;if(!u||S.drvVer===u.id)return false;S.drivers=Object.assign({},u.map);S.drvVer=u.id;Object.keys(u.map).forEach(mkPH);
+ log('Drivers updated',u.id+': '+Object.keys(u.map).length+' pharmacies, '+new Set(Object.values(u.map)).size+' drivers');dirty();return true}
 function applyDrvFile(){if(!pendSch||!pendSch.driversOnly)return;if(!confirm('Replace ALL drivers with this list ('+Object.keys(pendSch.dr).length+' pharmacies)? Pharmacies that are not in the list will have no driver.'))return;
  S.drivers=Object.assign({},pendSch.dr);Object.keys(S.drivers).forEach(mkPH);log('Drivers updated',pendSch.name+': '+Object.keys(S.drivers).length+' pharmacies');dirty();pendSch=null;render()}
-ensureSched();applyDrvUpdate();render();sync();
+ensureSched();if(!(SU()&&SK()))applyDrvUpdate();render();sync();
 if(window.Shared)Shared.sync().then(()=>{MM=Shared.merged();render()});
 </script></body></html>
