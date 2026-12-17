@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title> </title>
+<style id="pageStyle">@page { size: A4 landscape; margin: 0; }</style>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; font-family: Arial, "Nirmala UI", sans-serif; background: #666; }
+.hide { display: none !important; }
+
+/* ওপরের বার */
+#top { flex: none; background: #111; color: #fff; padding: 6px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#top a { color: #fff; font-size: 13px; margin-right: 10px; }
+#top button.t { padding: 7px 16px; font-size: 14px; cursor: pointer; border: 1px solid #888; background: #333; color: #fff; border-radius: 4px; }
+#top button.t.on { background: #2a7de1; border-color: #2a7de1; }
+#gErr { color: #ff8080; font-weight: bold; white-space: pre-wrap; font-size: 12px; }
+#tools { flex: 1; min-height: 0; }
+#toolA, #toolB { height: 100%; }
+
+/* ===== Make PDF ===== */
+#toolA { background: #666; font-size: 14px; }
+#toolA .app { display: flex; height: 100%; }
+#toolA .panel { width: 400px; flex: none; background: #fff; overflow-y: auto; padding: 12px 14px; border-right: 2px solid #333; }
+#toolA .panel h3 { margin: 4px 0; font-size: 18px; }
+#toolA .panel label { display: block; margin: 6px 0 2px; font-size: 13px; }
+#toolA .panel textarea { width: 100%; font-size: 15px; padding: 6px; font-family: Consolas, monospace; }
+#toolA .panel select, #toolA .panel input[type=number] { font-size: 13px; padding: 3px; }
+#toolA .grp { border-top: 1px solid #ddd; margin-top: 10px; padding-top: 6px; }
+#toolA .grp > b { font-size: 13px; }
+#toolA .row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 5px; }
+#toolA button { padding: 6px 10px; font-size: 13px; cursor: pointer; border: 1px solid #888; background: #f4f4f4; border-radius: 4px; }
+#toolA button.on { background: #2a7de1; color: #fff; border-color: #2a7de1; }
+#toolA button.big { font-size: 16px; padding: 10px 18px; background: #111; color: #fff; margin-top: 10px; }
+#aErr { color: red; font-weight: bold; white-space: pre-wrap; font-size: 13px; }
+#aMsg { color: #064; font-weight: bold; font-size: 13px; min-height: 18px; margin-top: 4px; }
+#toolA .small { font-size: 12px; color: #555; }
+#view { flex: 1; overflow: auto; padding: 14px; }
+.wrap { margin: 0 auto 18px; width: max-content; }
+.wrap .lab { color: #fff; font-size: 13px; margin-bottom: 3px; }
+.wrap.cur .lab { color: #ffd54a; font-weight: bold; }
+.wrap.cur .pg { outline: 3px solid #ffd54a; }
+.pg { position: relative; overflow: hidden; background: #fff; }
+#view .pg { box-shadow: 0 0 8px rgba(0,0,0,.6); }
+.bd { position: absolute; pointer-events: none; }
+.ob { position: absolute; color: #000; }
+.tx .in { min-height: 1em; outline: none; }
+.im .in { width: 100%; height: 100%; }
+.im img { width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
+#view .ob { cursor: move; user-select: none; touch-action: none; }
+#view .ob:hover { outline: 1px dashed #4a90e2; }
+#view .ob.sel { outline: 2px solid #2a7de1; }
+#view .ob.editing, #view .ob.editing .in { cursor: text; user-select: text; }
+#view .ob.editing { outline: 2px solid #e67e00; }
+.hd { position: absolute; right: -7px; bottom: -7px; width: 13px; height: 13px; background: #2a7de1; border: 1px solid #fff; cursor: ew-resize; }
+#printArea { display: none; }
+
+/* ===== Schedule Print ===== */
+#toolB { background: #777; overflow: auto; }
+#toolB .panel { background: #fff; padding: 12px 16px; position: sticky; top: 0; z-index: 10; border-bottom: 2px solid #333; }
+#toolB .panel label { margin-right: 18px; font-size: 14px; display: inline-block; margin-top: 6px; }
+#toolB .panel button { padding: 8px 18px; font-size: 15px; cursor: pointer; }
+#sErr { color: red; font-weight: bold; white-space: pre-wrap; }
+#sMsg { color: #064; font-weight: bold; margin-left: 10px; }
+.sheet { width: 210mm; height: 297mm; background: #fff; margin: 10px auto; display: flex; align-items: center; overflow: hidden; }
+.sheet img { display: block; flex: none; }
+.sheet .e { color: red; padding: 20px; font-size: 16px; }
+
+@media print {
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; display: block !important; margin: 0 !important; }
+  #top { display: none !important; }
+  #tools, #toolA, #toolB { height: auto !important; overflow: visible !important; background: #fff !important; }
+  #toolA .app { display: none !important; }
+  #printArea { display: block !important; }
+  #printArea .pg { page-break-after: always; break-after: page; }
+  #printArea .pg:last-child { page-break-after: auto; break-after: auto; }
+  #toolB .panel { display: none !important; }
+  .sheet { margin: 0; height: 296mm; page-break-after: always; break-after: page; }
+  .sheet:last-child { page-break-after: auto; break-after: auto; }
+  .sheet .e { display: none; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+<div id="top">
+  <a href="index.html">← ফিরে যান</a>
+  <button class="t" id="tabA">Make PDF</button>
+  <button class="t" id="tabB">Schedule Print</button>
+  <span id="gErr"></span>
+</div>
+
+<div id="tools">
+
+<!-- ================= Make PDF ================= -->
+<div id="toolA">
+<div class="app">
+  <div class="panel">
+    <h3>Make PDF</h3>
+    <div id="aErr"></div>
+    <label><b>কোম্পানির নাম (এক লাইনে একটা = একটা পেজ):</b></label>
+    <textarea id="list" rows="7">AL KAMAL CO</textarea>
+    <div class="small" id="cnt"></div>
+
+    <div class="grp">
+      <b>পেজ ও border</b>
+      <div class="row">
+        <select id="orient">
+          <option value="l">আড়াআড়ি (Landscape)</option>
+          <option value="p">লম্বা (Portrait)</option>
+        </select>
+        <label style="display:inline"><input type="checkbox" id="fit" checked> নাম পেজে এঁটে যাবে (auto-fit)</label>
+      </div>
+      <div class="row">
+        <label style="display:inline"><input type="checkbox" id="bdOn" checked> Border</label>
+        <label style="display:inline">মোটা: <input type="range" id="bdW" min="0.3" max="3" step="0.1" value="1" style="width:90px"> <span id="bdWV">1</span>mm</label>
+      </div>
+      <div class="row">
+        <label style="display:inline">ধার থেকে দূরত্ব: <input type="range" id="bdI" min="2" max="25" step="1" value="6" style="width:110px"> <span id="bdIV">6</span>mm</label>
+      </div>
+      <div class="row">
+        <label style="display:inline">Preview বড়/ছোট: <input type="range" id="zoom" min="1" max="4" step="0.1" value="2.3" style="width:110px"></label>
+      </div>
+    </div>
+
+    <div class="grp">
+      <b>লেখা সাজানো</b> <span class="small" id="selInfo"></span>
+      <div class="row">
+        <select id="fFont"></select>
+        <input type="number" id="fSize" min="6" max="400" style="width:60px">
+        <button id="fMinus">A−</button><button id="fPlus">A+</button>
+        <input type="color" id="fColor" value="#000000">
+      </div>
+      <div class="row"><input type="range" id="fSizeR" min="6" max="300" value="90" style="width:100%"></div>
+      <div class="row">
+        <button id="fB"><b>B</b></button><button id="fI"><i>I</i></button><button id="fU"><u>U</u></button>
+        <button id="fL">⬅ বাম</button><button id="fC">↔ মাঝ</button><button id="fR">ডান ➡</button>
+      </div>
+      <div class="row">
+        <label style="display:inline"><input type="checkbox" id="fAll" checked> নামের format সব পেজে একসাথে</label>
+      </div>
+      <div class="row">
+        <button id="bCX">মাঝে (আড়াআড়ি)</button><button id="bCY">মাঝে (ওপর-নিচ)</button><button id="bFW">পুরো width</button>
+      </div>
+      <div class="row">
+        <button id="bImgS">ছবি ছোট</button><button id="bImgB">ছবি বড়</button><button id="bDel">🗑 মুছো</button>
+      </div>
+      <div class="small">Mouse দিয়ে টেনে সরান। নীল চৌকো টেনে width বদলান। লেখায় double-click করে লিখুন। Arrow key দিয়ে সরান (Shift = ৫mm)। Delete চাপলে মুছবে।</div>
+    </div>
+
+    <div class="grp">
+      <b>ছবি ও বাড়তি লেখা</b>
+      <div class="row">
+        <label style="display:inline">কোন পেজে যোগ হবে: <select id="pageSel"></select></label>
+      </div>
+      <div class="row">
+        <input type="file" id="imgIn" accept="image/*" multiple>
+      </div>
+      <div class="row">
+        <label style="display:inline"><input type="checkbox" id="autoLay" checked> ছবি নিজে সাজাবে (নাম ওপরে, ছবি নিচে)</label>
+      </div>
+      <div class="row">
+        <button id="bAddText">＋ লেখা বক্স</button>
+        <button id="bRelay">⟳ ছবি আবার সাজাও</button>
+      </div>
+      <div class="row">
+        <button id="bClrImg">এই পেজের ছবি মুছো</button>
+        <button id="bReset">এই পেজ reset</button>
+      </div>
+    </div>
+
+    <div id="aMsg"></div>
+    <button class="big" id="bPrint">🖨 Print / PDF</button>
+    <div class="small" style="margin-top:6px">Print dialog-এ: Destination = <b>Save as PDF</b> (বা printer), Margins = <b>None</b>, Scale = 100%, <b>Headers and footers</b> টিক তুলে দিন। Ctrl+P-র বদলে এই বাটন ব্যবহার করুন।</div>
+  </div>
+  <div id="view"></div>
+</div>
+</div>
+
+<!-- ================= Schedule Print ================= -->
+<div id="toolB" class="hide">
+  <div class="panel">
+    <input type="file" id="sFile" accept="image/*" multiple>
+    <button id="sPrint">🖨 Print</button>
+    <span id="sMsg">ছবি select করুন</span><br>
+    <label>বাম margin: <input type="range" id="sLeft" min="0" max="60" value="10"> <b id="sLeftV">10</b> mm</label>
+    <label>টেবিলের width: <input type="range" id="sWidth" min="25" max="80" value="42"> <b id="sWidthV">42</b> %</label>
+    <label>লাইন সংবেদনশীলতা: <input type="range" id="sSens" min="8" max="80" value="40"> <b id="sSensV">40</b> (কম = হালকা লাইনও ধরবে)</label>
+    <label>লেখা/লাইন:
+      <select id="sBold">
+        <option value="0">স্বাভাবিক</option>
+        <option value="1">একটু মোটা</option>
+        <option value="2">আরও মোটা</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="sFill" checked> ফাঁকা লাইন নিজে আঁকো (সারি/কলাম)</label>
+    <div style="font-size:13px;color:#555;margin-top:6px">Print dialog → More settings → <b>Headers and footers</b> টিক তুলে দিন, Scale = 100%।</div>
+    <div id="sErr"></div>
+  </div>
+  <div id="sPages"></div>
+</div>
+
+</div>
+
+<div id="printArea"></div>
+
+<!-- সব error ওপরের বারে -->
+<script>
+window.activeTool = 'A';
+(function () {
+  function g(t) { var e = document.getElementById('gErr'); if (e) e.textContent += t + '  |  '; }
+  window.addEventListener('error', function (e) { g('JS ERROR: ' + e.message + ' (line ' + e.lineno + ')'); });
+  window.addEventListener('unhandledrejection', function (e) { g('PROMISE ERROR: ' + (e.reason && e.reason.message || e.reason)); });
+})();
+</script>
+
+<!-- ============ Make PDF এর কোড ============ -->
+<script>
+(function () {
+const $ = id => document.getElementById(id);
+function showErr(t) { $('aErr').textContent += t + '\n'; }
+function say(t) { $('aMsg').textContent = t; }
+
+const MM = 0.352778; // 1pt = mm
+const FONTS = [['Consolas','monospace'],['Courier New','monospace'],['Arial','sans-serif'],['Arial Black','sans-serif'],['Verdana','sans-serif'],['Tahoma','sans-serif'],['Calibri','sans-serif'],['Segoe UI','sans-serif'],['Impact','sans-serif'],['Times New Roman','serif'],['Georgia','serif'],['Nirmala UI','sans-serif']];
+const S = {
+  pages: [], cur: 0, sel: null, pw: 297, ph: 210,
+  bd: { on: true, w: 1, inset: 6 },
+  def: { font: 'Consolas', size: 90, b: true, i: false, u: false, align: 'center', color: '#000000' },
+  fit: true, k: 2.3
+};
+const pu = mm => (mm * S.k) + 'px';
+const cv = document.createElement('canvas').getContext('2d');
+
+function fontCss(f) { const g = (FONTS.find(x => x[0] === f) || [0, 'sans-serif'])[1]; return '"' + f + '",' + g; }
+function textW(o, pt) {
+  cv.font = (o.i ? 'italic ' : '') + (o.b ? 'bold ' : '') + '100px ' + fontCss(o.font);
+  return cv.measureText(o.text || ' ').width / 100 * pt * MM;
+}
+function effSize(o) {
+  if (o.main && S.fit) {
+    const w = textW(o, o.size), av = o.w * 0.97;
+    if (w > av && w > 0) return o.size * av / w;
+  }
+  return o.size;
+}
+function margin() { return S.bd.on ? S.bd.inset + S.bd.w : 6; }
+function mainOf(p) { return p.objs.find(o => o.main); }
+function objY(o) {
+  if (o.main && o.vc) { const h = effSize(o) * MM * 1.2; return (S.ph - h) / 2; }
+  return o.y;
+}
+function newMain(t) { return Object.assign({ t: 'text', main: true, vc: true, text: t, x: 5, y: 0, w: S.pw - 10 }, S.def); }
+function newPage(t) { return { objs: [newMain(t)] }; }
+
+/* ---------- element বানানো ---------- */
+function applyObj(d, o, u) {
+  d.style.left = u(o.x); d.style.top = u(objY(o)); d.style.width = u(o.w);
+  if (o.t === 'img') { d.style.height = u(o.h); return; }
+  d.style.height = 'auto';
+  d.style.fontFamily = fontCss(o.font);
+  d.style.fontSize = u(effSize(o) * MM);
+  d.style.fontWeight = o.b ? 'bold' : 'normal';
+  d.style.fontStyle = o.i ? 'italic' : 'normal';
+  d.style.textDecoration = o.u ? 'underline' : 'none';
+  d.style.textAlign = o.align;
+  d.style.color = o.color;
+  d.style.lineHeight = '1.2';
+  d.style.whiteSpace = (o.main && S.fit) ? 'nowrap' : 'pre-wrap';
+  d.style.overflowWrap = 'break-word';
+  const inn = d.firstChild;
+  if (!d.classList.contains('editing') && inn.textContent !== o.text) inn.textContent = o.text;
+}
+function mkObj(o, u) {
+  const d = document.createElement('div');
+  d.className = 'ob ' + (o.t === 'img' ? 'im' : 'tx');
+  const inn = document.createElement('div');
+  inn.className = 'in';
+  if (o.t === 'img') { const im = new Image(); im.src = o.src; im.draggable = false; inn.appendChild(im); }
+  d.appendChild(inn);
+  applyObj(d, o, u);
+  return d;
+}
+function mkPage(p, pi, u, print) {
+  const pg = document.createElement('div');
+  pg.className = 'pg';
+  pg.style.width = u(S.pw);
+  pg.style.height = print ? u(S.ph - 1) : u(S.ph);
+  if (S.bd.on) {
+    const b = document.createElement('div');
+    b.className = 'bd';
+    b.style.left = u(S.bd.inset); b.style.top = u(S.bd.inset);
+    b.style.width = u(S.pw - 2 * S.bd.inset); b.style.height = u(S.ph - 2 * S.bd.inset);
+    b.style.border = u(S.bd.w) + ' solid #000';
+    b.style.boxSizing = 'border-box';
+    pg.appendChild(b);
+  }
+  p.objs.forEach(o => {
+    const d = mkObj(o, u);
+    if (!print) bindObj(d, o, pi);
+    pg.appendChild(d);
+  });
+  if (!print) {
+    pg.addEventListener('pointerdown', e => {
+      if (e.target === pg) { blurActive(); setCur(pi); select(pi, null); }
+    });
+  }
+  return pg;
+}
+function blurActive() { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); }
+
+/* ---------- দেখানো ---------- */
+function renderView() {
+  const v = $('view');
+  v.innerHTML = '';
+  if (!S.pages.length) { v.innerHTML = '<div style="color:#fff;padding:30px">বাম দিকে নাম লিখুন, এখানে পেজ দেখা যাবে।</div>'; S.sel = null; syncToolbar(); return; }
+  S.pages.forEach((p, pi) => {
+    const w = document.createElement('div');
+    w.className = 'wrap' + (pi === S.cur ? ' cur' : '');
+    const lab = document.createElement('div');
+    lab.className = 'lab';
+    lab.textContent = 'পেজ ' + (pi + 1) + ' / ' + S.pages.length;
+    w.appendChild(lab);
+    w.appendChild(mkPage(p, pi, pu, false));
+    v.appendChild(w);
+  });
+  refreshSel();
+}
+let raf = 0;
+function renderSoon() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; renderView(); }); }
+function upd(o) { if (o._el && o._el.isConnected) applyObj(o._el, o, pu); }
+function setCur(pi, scroll) {
+  S.cur = pi;
+  $('pageSel').value = pi;
+  document.querySelectorAll('#view .wrap').forEach((w, i) => w.classList.toggle('cur', i === pi));
+  if (scroll) { const w = $('view').children[pi]; if (w) w.scrollIntoView({ block: 'nearest' }); }
+}
+function fillPageSel() {
+  const s = $('pageSel');
+  s.innerHTML = '';
+  S.pages.forEach((p, i) => {
+    const o = document.createElement('option');
+    o.value = i; o.textContent = (i + 1) + '. ' + (mainOf(p).text || '').slice(0, 28);
+    s.appendChild(o);
+  });
+  s.value = S.cur;
+  $('cnt').textContent = 'মোট ' + S.pages.length + ' পেজ';
+}
+
+/* ---------- select / drag / edit ---------- */
+function select(pi, o) { S.sel = o ? { pi, o } : null; refreshSel(); }
+function refreshSel() {
+  document.querySelectorAll('#view .ob.sel').forEach(e => { e.classList.remove('sel'); const h = e.querySelector('.hd'); if (h) h.remove(); });
+  if (S.sel && S.sel.o._el && S.sel.o._el.isConnected) {
+    const d = S.sel.o._el;
+    d.classList.add('sel');
+    const h = document.createElement('div');
+    h.className = 'hd';
+    d.appendChild(h);
+  }
+  syncToolbar();
+}
+function bindObj(d, o, pi) {
+  o._el = d;
+  d.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    if (d.classList.contains('editing')) return;
+    e.stopPropagation();
+    const isH = e.target.classList.contains('hd');
+    blurActive();
+    setCur(pi);
+    select(pi, o);
+    startDrag(e, o, isH ? 'rs' : 'mv');
+  });
+  if (o.t === 'text') d.addEventListener('dblclick', () => startEdit(d, o));
+}
+function startDrag(e, o, mode) {
+  const sx = e.clientX, sy = e.clientY, ox = o.x, oy = objY(o), ow = o.w;
+  const move = ev => {
+    const dx = (ev.clientX - sx) / S.k, dy = (ev.clientY - sy) / S.k;
+    if (mode === 'mv') { o.x = ox + dx; o.y = oy + dy; if (o.main) o.vc = false; }
+    else {
+      const nw = Math.max(10, ow + dx);
+      o.w = nw;
+      if (o.t === 'img') o.h = nw / o.ratio;
+    }
+    upd(o);
+  };
+  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  e.preventDefault();
+}
+function startEdit(d, o) {
+  const inn = d.firstChild;
+  d.classList.add('editing');
+  inn.contentEditable = 'true';
+  inn.focus();
+  const r = document.createRange();
+  r.selectNodeContents(inn);
+  const s = window.getSelection();
+  s.removeAllRanges(); s.addRange(r);
+  const fin = () => {
+    inn.removeEventListener('blur', fin);
+    inn.contentEditable = 'false';
+    d.classList.remove('editing');
+    let t = inn.innerText.replace(/\u00a0/g, ' ');
+    if (o.main) t = t.replace(/\n/g, ' ').trim(); else t = t.replace(/\n+$/, '');
+    o.text = t;
+    if (o.main) { writeList(); fillPageSel(); }
+    upd(o);
+  };
+  inn.addEventListener('blur', fin);
+  inn.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' || (ev.key === 'Enter' && o.main)) { ev.preventDefault(); inn.blur(); }
+    ev.stopPropagation();
+  });
+}
+function writeList() { $('list').value = S.pages.map(p => mainOf(p).text).join('\n'); }
+
+document.addEventListener('keydown', e => {
+  if (window.activeTool !== 'A') return;
+  const a = document.activeElement;
+  if (a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable)) return;
+  if (!S.sel) return;
+  const o = S.sel.o;
+  if (e.key === 'Delete') { delSel(); e.preventDefault(); return; }
+  const st = e.shiftKey ? 5 : 1;
+  let dx = 0, dy = 0;
+  if (e.key === 'ArrowLeft') dx = -st;
+  else if (e.key === 'ArrowRight') dx = st;
+  else if (e.key === 'ArrowUp') dy = -st;
+  else if (e.key === 'ArrowDown') dy = st;
+  if (dx || dy) {
+    const y = objY(o);
+    o.x += dx; o.y = y + dy;
+    if (o.main) o.vc = false;
+    upd(o);
+    e.preventDefault();
+  }
+});
+function delSel() {
+  if (!S.sel) return;
+  const o = S.sel.o;
+  if (o.main) { say('নামের লেখা মুছা যাবে না। নাম বদলাতে ওপরের তালিকা ব্যবহার করুন।'); return; }
+  const p = S.pages[S.sel.pi];
+  if (p) p.objs = p.objs.filter(x => x !== o);
+  S.sel = null;
+  renderView();
+}
+
+/* ---------- toolbar ---------- */
+function selText() { return S.sel && S.sel.o.t === 'text' ? S.sel.o : null; }
+function syncToolbar() {
+  const o = selText();
+  $('selInfo').textContent = !S.sel ? '(কিছু select নেই, লেখা বা ছবিতে চাপুন)' : (o ? (o.main ? '(নির্বাচিত: নামের লেখা)' : '(নির্বাচিত: লেখার বক্স)') : '(নির্বাচিত: ছবি)');
+  if (!o) return;
+  $('fFont').value = o.font;
+  $('fSize').value = Math.round(o.size);
+  $('fSizeR').value = o.size;
+  $('fColor').value = o.color;
+  [['fB', 'b'], ['fI', 'i'], ['fU', 'u']].forEach(([id, k]) => $(id).classList.toggle('on', !!o[k]));
+  [['fL', 'left'], ['fC', 'center'], ['fR', 'right']].forEach(([id, k]) => $(id).classList.toggle('on', o.align === k));
+}
+function fmt(patch) {
+  const o = selText();
+  if (!o) { say('আগে একটা লেখায় চাপুন।'); return; }
+  if (o.main && $('fAll').checked) {
+    S.pages.forEach(p => Object.assign(mainOf(p), patch));
+    Object.assign(S.def, patch);
+    renderView();
+  } else {
+    Object.assign(o, patch);
+    upd(o);
+    syncToolbar();
+  }
+}
+function tog(k) { const o = selText(); if (!o) { say('আগে একটা লেখায় চাপুন।'); return; } fmt({ [k]: !o[k] }); }
+function bump(d) { const o = selText(); if (!o) { say('আগে একটা লেখায় চাপুন।'); return; } fmt({ size: Math.max(6, Math.min(400, Math.round(o.size) + d)) }); }
+$('fFont').onchange = () => fmt({ font: $('fFont').value });
+$('fSize').onchange = () => fmt({ size: Math.max(6, Math.min(400, +$('fSize').value || 20)) });
+$('fSizeR').oninput = () => fmt({ size: +$('fSizeR').value });
+$('fMinus').onclick = () => bump(-4);
+$('fPlus').onclick = () => bump(4);
+$('fB').onclick = () => tog('b');
+$('fI').onclick = () => tog('i');
+$('fU').onclick = () => tog('u');
+$('fL').onclick = () => fmt({ align: 'left' });
+$('fC').onclick = () => fmt({ align: 'center' });
+$('fR').onclick = () => fmt({ align: 'right' });
+$('fColor').oninput = () => fmt({ color: $('fColor').value });
+
+$('bCX').onclick = () => { if (!S.sel) return; const o = S.sel.o; o.x = (S.pw - o.w) / 2; upd(o); };
+$('bCY').onclick = () => {
+  if (!S.sel) return; const o = S.sel.o;
+  if (o.main) { o.vc = true; } else { const h = o._el ? o._el.offsetHeight / S.k : (o.h || 0); o.y = (S.ph - h) / 2; }
+  upd(o);
+};
+$('bFW').onclick = () => {
+  if (!S.sel) return; const o = S.sel.o, m = margin();
+  o.x = m; o.w = S.pw - 2 * m;
+  if (o.t === 'img') o.h = o.w / o.ratio;
+  upd(o);
+};
+function scaleImg(f) {
+  if (!S.sel || S.sel.o.t !== 'img') { say('আগে একটা ছবিতে চাপুন।'); return; }
+  const o = S.sel.o, cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+  o.w *= f; o.h = o.w / o.ratio; o.x = cx - o.w / 2; o.y = cy - o.h / 2;
+  upd(o);
+}
+$('bImgS').onclick = () => scaleImg(0.9);
+$('bImgB').onclick = () => scaleImg(1.1);
+$('bDel').onclick = delSel;
+
+/* ---------- ছবি সাজানো ---------- */
+function layoutPage(p) {
+  const imgs = p.objs.filter(o => o.t === 'img');
+  const main = mainOf(p);
+  if (!imgs.length) { main.x = 5; main.w = S.pw - 10; main.vc = true; return; }
+  const m = margin();
+  main.vc = false; main.x = m + 2; main.w = S.pw - 2 * m - 4; main.y = m + 4;
+  const fs = effSize(main) * MM * 1.2;
+  const top = main.y + fs + 4, bot = S.ph - m - 4, L = m + 4, R = S.pw - m - 4, gap = 6;
+  const n = imgs.length;
+  const cols = S.pw > S.ph ? Math.min(n, 3) : (n <= 3 ? 1 : 2);
+  const rows = Math.ceil(n / cols);
+  const cw = (R - L - gap * (cols - 1)) / cols, ch = (bot - top - gap * (rows - 1)) / rows;
+  imgs.forEach((o, i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    const inRow = (r === rows - 1) ? n - r * cols : cols;
+    let w = cw, h = w / o.ratio;
+    if (h > ch) { h = ch; w = h * o.ratio; }
+    const rowW = inRow * cw + (inRow - 1) * gap;
+    const x0 = L + (R - L - rowW) / 2;
+    o.w = w; o.h = h;
+    o.x = x0 + c * (cw + gap) + (cw - w) / 2;
+    o.y = top + r * (ch + gap) + (ch - h) / 2;
+  });
+}
+function loadImg(f) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error(f.name + ' ছবি খোলা যায়নি'));
+    im.src = URL.createObjectURL(f);
+  });
+}
+$('imgIn').onchange = async () => {
+  const files = [...$('imgIn').files];
+  if (!files.length) return;
+  const p = S.pages[S.cur];
+  if (!p) { alert('আগে একটা নাম লিখুন।'); return; }
+  say('ছবি যোগ হচ্ছে...');
+  for (const f of files) {
+    try {
+      const im = await loadImg(f);
+      const ratio = im.naturalWidth / im.naturalHeight;
+      const n = p.objs.filter(o => o.t === 'img').length;
+      p.objs.push({ t: 'img', src: im.src, ratio, x: 15 + n * 8, y: 15 + n * 8, w: 80, h: 80 / ratio });
+    } catch (e) { showErr(e.message); }
+  }
+  if ($('autoLay').checked) layoutPage(p);
+  renderView();
+  $('imgIn').value = '';
+  say('ছবি যোগ হয়েছে (পেজ ' + (S.cur + 1) + ')');
+};
+$('bAddText').onclick = () => {
+  const p = S.pages[S.cur];
+  if (!p) return;
+  const o = { t: 'text', main: false, text: 'নতুন লেখা', x: S.pw / 2 - 40, y: S.ph / 2, w: 80, font: 'Arial', size: 24, b: false, i: false, u: false, align: 'center', color: '#000000' };
+  p.objs.push(o);
+  renderView();
+  select(S.cur, o);
+  say('লেখায় double-click করে বদলান, টেনে সরান।');
+};
+$('bRelay').onclick = () => { const p = S.pages[S.cur]; if (p) { layoutPage(p); renderView(); } };
+$('bClrImg').onclick = () => {
+  const p = S.pages[S.cur];
+  if (!p) return;
+  p.objs = p.objs.filter(o => o.t !== 'img');
+  S.sel = null;
+  layoutPage(p);
+  renderView();
+};
+$('bReset').onclick = () => {
+  const p = S.pages[S.cur];
+  if (!p) return;
+  S.pages[S.cur] = newPage(mainOf(p).text);
+  S.sel = null;
+  renderView();
+};
+$('pageSel').onchange = () => setCur(+$('pageSel').value, true);
+
+/* ---------- তালিকা ও সেটিং ---------- */
+function syncLines() {
+  const lines = $('list').value.split('\n').map(s => s.trim()).filter(Boolean);
+  while (S.pages.length > lines.length) S.pages.pop();
+  lines.forEach((t, i) => {
+    if (S.pages[i]) mainOf(S.pages[i]).text = t; else S.pages.push(newPage(t));
+  });
+  if (S.cur >= S.pages.length) S.cur = Math.max(0, S.pages.length - 1);
+  if (S.sel && (!S.pages[S.sel.pi] || !S.pages[S.sel.pi].objs.includes(S.sel.o))) S.sel = null;
+  fillPageSel();
+  renderView();
+}
+let tmr;
+$('list').oninput = () => { clearTimeout(tmr); tmr = setTimeout(syncLines, 150); };
+function setOrient() {
+  const ls = $('orient').value === 'l';
+  S.pw = ls ? 297 : 210; S.ph = ls ? 210 : 297;
+  document.getElementById('pageStyle').textContent = '@page { size: A4 ' + (ls ? 'landscape' : 'portrait') + '; margin: 0; }';
+  S.pages.forEach(p => {
+    if (!p.objs.some(o => o.t === 'img')) { const m = mainOf(p); m.x = 5; m.w = S.pw - 10; m.vc = true; }
+    else if ($('autoLay').checked) layoutPage(p);
+  });
+  renderView();
+}
+$('orient').onchange = setOrient;
+$('fit').onchange = () => { S.fit = $('fit').checked; renderView(); };
+$('bdOn').onchange = () => { S.bd.on = $('bdOn').checked; renderSoon(); };
+$('bdW').oninput = () => { S.bd.w = +$('bdW').value; $('bdWV').textContent = S.bd.w; renderSoon(); };
+$('bdI').oninput = () => { S.bd.inset = +$('bdI').value; $('bdIV').textContent = S.bd.inset; renderSoon(); };
+$('zoom').oninput = () => { S.k = +$('zoom').value; renderSoon(); };
+
+/* ---------- print ---------- */
+function buildPrint() {
+  if (window.activeTool !== 'A') return;
+  const a = $('printArea');
+  a.innerHTML = '';
+  const u = mm => mm + 'mm';
+  S.pages.forEach((p, pi) => a.appendChild(mkPage(p, pi, u, true)));
+}
+$('bPrint').onclick = () => {
+  if (!S.pages.length) { alert('আগে অন্তত একটা নাম লিখুন।'); return; }
+  blurActive();
+  buildPrint();
+  setTimeout(() => window.print(), 100);
+};
+window.addEventListener('beforeprint', buildPrint);
+window.addEventListener('afterprint', () => { $('printArea').innerHTML = ''; });
+
+/* ---------- শুরু ---------- */
+try {
+  FONTS.forEach(f => { const op = document.createElement('option'); op.value = op.textContent = f[0]; $('fFont').appendChild(op); });
+  setOrient();
+  syncLines();
+  say('নাম লিখুন, পেজ ডানে দেখা যাবে।');
+} catch (e) { showErr('INIT ERROR: ' + e.message); }
+})();
+</script>
+
+<!-- ============ Schedule Print এর কোড ============ -->
+<script>
+(function () {
+const $ = id => document.getElementById(id);
+const pages = $('sPages'), msg = $('sMsg'), err = $('sErr');
+let items = [];
+function showErr(t) { err.textContent += t + '\n'; }
+function tick() { return new Promise(r => setTimeout(r, 20)); }
+function loadImg(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error(file.name + ' ছবি খোলা যায়নি'));
+    im.src = url;
+  });
+}
+async function convert(img, boldLevel, thr, fillGaps, label) {
+  const w0 = img.naturalWidth, h0 = img.naturalHeight;
+  if (!w0 || !h0) throw new Error('ছবির size পাওয়া যায়নি');
+  let s = Math.round(1200 / w0);
+  if (s < 1) s = 1;
+  if (s > 4) s = 4;
+  while (s > 1 && w0 * s * h0 * s > 6000000) s--;
+  const W = w0 * s, H = h0 * s;
+  msg.textContent = label + ' – ছবি পড়া হচ্ছে';
+  await tick();
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = true;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(img, 0, 0, W, H);
+  const imgData = ctx.getImageData(0, 0, W, H);
+  const d = imgData.data;
+  const N = W * H;
+  const L = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    L[i] = (d[4 * i] * 77 + d[4 * i + 1] * 150 + d[4 * i + 2] * 29) >> 8;
+  }
+  // প্রতি সারির আসল background = ওই সারির সবচেয়ে বেশি রঙ
+  msg.textContent = label + ' – background খোঁজা হচ্ছে';
+  await tick();
+  const rm = new Uint8Array(H);
+  const hist = new Int32Array(64);
+  for (let y = 0; y < H; y++) {
+    hist.fill(0);
+    const o = y * W;
+    for (let x = 0; x < W; x++) hist[L[o + x] >> 2]++;
+    let best = 0;
+    for (let b = 1; b < 64; b++) if (hist[b] > hist[best]) best = b;
+    rm[y] = best * 4 + 2;
+  }
+  // লাইনের সারি বাদ দিতে আশেপাশের median
+  const k = 2 * s + 3;
+  const bg = new Uint8Array(H);
+  for (let y = 0; y < H; y++) {
+    const a = [];
+    for (let j = Math.max(0, y - k); j <= Math.min(H - 1, y + k); j++) a.push(rm[j]);
+    a.sort((p, q) => p - q);
+    bg[y] = a[a.length >> 1];
+  }
+  msg.textContent = label + ' – লেখা ও লাইন আলাদা করা হচ্ছে';
+  await tick();
+  let ink = new Uint8Array(N);
+  for (let y = 0; y < H; y++) {
+    const o = y * W, b = bg[y];
+    for (let x = 0; x < W; x++) {
+      const df = L[o + x] - b;
+      if ((df < 0 ? -df : df) > thr) ink[o + x] = 1;
+    }
+  }
+  const rowC = new Int32Array(H), colC = new Int32Array(W);
+  for (let y = 0; y < H; y++) {
+    const o = y * W;
+    for (let x = 0; x < W; x++) {
+      if (ink[o + x]) { rowC[y]++; colC[x]++; }
+    }
+  }
+  for (let q = 0; q < boldLevel; q++) {
+    const n2 = new Uint8Array(N);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        n2[i] = (ink[i] || (x > 0 && ink[i - 1]) || (y > 0 && ink[i - W])) ? 1 : 0;
+      }
+    }
+    ink = n2;
+  }
+  msg.textContent = label + ' – border আঁকা হচ্ছে';
+  await tick();
+  for (let i = 0; i < N; i++) {
+    const v = ink[i] ? 0 : 255;
+    d[4 * i] = v; d[4 * i + 1] = v; d[4 * i + 2] = v; d[4 * i + 3] = 255;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  ctx.fillStyle = '#000';
+  const lw = Math.max(2, Math.round(W / 320));
+  const ow = Math.max(3, Math.round(W / 220));
+  let firstSep = 0;
+  if (fillGaps) {
+    // সারির ফাঁকে লাইন
+    const lineT = 0.6 * W;
+    const isLine = y => rowC[y] > lineT;
+    const isText = y => rowC[y] > 0 && rowC[y] <= lineT;
+    const bands = [];
+    let st = -1, last = -1;
+    for (let y = 0; y < H; y++) {
+      if (isText(y)) {
+        if (st < 0) st = y;
+        else if (y - last > 2 * s) { bands.push([st, last]); st = y; }
+        last = y;
+      }
+    }
+    if (st >= 0) bands.push([st, last]);
+    for (let i = 0; i + 1 < bands.length; i++) {
+      const a = bands[i][1] + 1, b = bands[i + 1][0] - 1;
+      if (b < a) continue;
+      let has = false;
+      for (let y = a; y <= b; y++) if (isLine(y)) { has = true; break; }
+      const mid = Math.round((a + b) / 2);
+      if (i === 0) firstSep = mid;
+      if (!has) ctx.fillRect(0, mid - (lw >> 1), W, lw);
+    }
+    // কলামের ফাঁকে লাইন
+    const emptyT = 0.02 * H, vlineT = 0.5 * H;
+    let x = 0;
+    while (x < W) {
+      const nonText = colC[x] < emptyT || colC[x] > vlineT;
+      if (!nonText) { x++; continue; }
+      let j = x, hasLine = false;
+      while (j < W && (colC[j] < emptyT || colC[j] > vlineT)) {
+        if (colC[j] > vlineT) hasLine = true;
+        j++;
+      }
+      const a = x, b = j - 1;
+      if (a > 0 && b < W - 1 && (b - a) > 0.03 * W && !hasLine) {
+        const mid = Math.round((a + b) / 2);
+        ctx.fillRect(mid - (lw >> 1), firstSep, lw, H - firstSep);
+      }
+      x = j;
+    }
+  }
+  // বাইরের ফ্রেম
+  ctx.fillRect(0, 0, W, ow);
+  ctx.fillRect(0, H - ow, W, ow);
+  ctx.fillRect(0, 0, ow, H);
+  ctx.fillRect(W - ow, 0, ow, H);
+  return c.toDataURL('image/png');
+}
+function layout(it) {
+  const left = +$('sLeft').value, pct = +$('sWidth').value;
+  let w = 210 * pct / 100;
+  const maxW = 210 - left - 5;
+  if (w > maxW) w = maxW;
+  let h = w * it.H / it.W;
+  if (h > 272) { h = 272; w = h * it.W / it.H; }
+  it.out.style.width = w + 'mm';
+  it.out.style.height = h + 'mm';
+  it.out.style.marginLeft = left + 'mm';
+}
+async function build(it, label) {
+  it.sheet.innerHTML = '';
+  try {
+    const url = await convert(it.img, +$('sBold').value, +$('sSens').value, $('sFill').checked, label);
+    const o = new Image();
+    o.src = url;
+    it.out = o;
+    it.W = it.img.naturalWidth; it.H = it.img.naturalHeight;
+    it.sheet.appendChild(o);
+    layout(it);
+  } catch (e) {
+    it.sheet.innerHTML = '<div class="e">ERROR: ' + e.message + '</div>';
+    showErr((it.name || '') + ': ' + e.message);
+  }
+}
+async function buildAll() {
+  err.textContent = '';
+  for (let i = 0; i < items.length; i++) {
+    await build(items[i], 'ছবি ' + (i + 1) + '/' + items.length);
+  }
+  msg.textContent = 'সম্পন্ন: ' + items.length + ' পেজ তৈরি হয়েছে';
+}
+$('sFile').onchange = async () => {
+  pages.innerHTML = '';
+  items = [];
+  err.textContent = '';
+  const files = [...$('sFile').files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  msg.textContent = files.length + ' টি ফাইল, লোড হচ্ছে...';
+  for (let i = 0; i < files.length; i++) {
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    pages.appendChild(sheet);
+    try {
+      const img = await loadImg(files[i]);
+      items.push({ img, sheet, name: files[i].name });
+    } catch (e) {
+      sheet.innerHTML = '<div class="e">ERROR: ' + e.message + '</div>';
+      showErr(e.message);
+    }
+  }
+  await buildAll();
+};
+['sLeft', 'sWidth'].forEach(id => {
+  $(id).oninput = () => {
+    $(id + 'V').textContent = $(id).value;
+    items.forEach(it => { if (it.out) layout(it); });
+  };
+});
+$('sSens').oninput = () => { $('sSensV').textContent = $('sSens').value; };
+$('sSens').onchange = buildAll;
+$('sBold').onchange = buildAll;
+$('sFill').onchange = buildAll;
+$('sPrint').onclick = () => window.print();
+})();
+</script>
+
+<!-- ============ ট্যাব বদলানো ============ -->
+<script>
+(function () {
+  var A = document.getElementById('toolA'), B = document.getElementById('toolB');
+  var tA = document.getElementById('tabA'), tB = document.getElementById('tabB');
+  function pageCss() {
+    var land = window.activeTool === 'A' && document.getElementById('orient').value === 'l';
+    document.getElementById('pageStyle').textContent = '@page { size: A4 ' + (land ? 'landscape' : 'portrait') + '; margin: 0; }';
+  }
+  function setTool(t) {
+    window.activeTool = t;
+    A.classList.toggle('hide', t !== 'A');
+    B.classList.toggle('hide', t !== 'B');
+    tA.classList.toggle('on', t === 'A');
+    tB.classList.toggle('on', t === 'B');
+    pageCss();
+  }
+  tA.onclick = function () { setTool('A'); };
+  tB.onclick = function () { setTool('B'); };
+  setTool('A');
+})();
+</script>
+</body>
+</html>
