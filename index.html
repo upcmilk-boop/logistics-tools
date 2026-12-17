@@ -59,7 +59,6 @@
   </div>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><button id="admBtn" onclick="adminToggle()" style="background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:700;">&#128274; Admin Login</button><div class="badge">Prepared by Maruf Hasan</div></div>
 </header>
-
 <main>
   <div class="grid">
     <a class="tile" href="project1.html">
@@ -86,8 +85,13 @@
       <p>Upload SAP orders + schedule &rarr; shipment dates, areas, Jeddah drivers, remaining &amp; shipped history, reports. Admin section included.</p>
       <span class="go">Open Project 4 &rarr;</span>
     </a>
+    <a class="tile" href="pdfmaker.html">
+      <div class="ico">&#128196;</div>
+      <h2>PDF Maker</h2>
+      <p>Company name print, Schedule image print.</p>
+      <span class="go">Open PDF Maker &rarr;</span>
+    </a>
   </div>
-
   <div id="adminArea" hidden>
   <div class="card">
     <h3>&#10133; Add / update / remove pharmacy</h3>
@@ -106,7 +110,6 @@
     <div id="allInfo" class="note" style="margin:8px 0 4px;"></div>
     <div id="allList"></div>
   </div>
-
   <div class="card">
     <h3>&#128666; Driver update</h3>
     <div class="note">New driver list (<b id="duId"></b>): <b id="duN"></b> pharmacies, <b id="duD"></b> drivers. Press the button <b>once</b> to put it into the shared list and the Google Sheet. After that, Project 1, Project 2 and Project 4 show the new drivers on every computer.</div>
@@ -114,7 +117,6 @@
     <button class="b1" onclick="applyDrivers()">Apply new drivers (all projects)</button>
     <div id="duMsg" class="note" style="margin-top:8px"></div>
   </div>
-
   <div class="card">
     <h3>&#9729; Online pharmacy list (Google Sheet)</h3>
     <div class="note">The pharmacy list is kept in your Google Sheet, so every computer sees the same list. Pharmacies you add here are saved there automatically and used by Project 1 and Project 2.</div>
@@ -137,7 +139,6 @@
       <div id="upmsg" class="note" style="margin-top:8px;"></div>
     </div>
   </div>
-
   <div class="card">
     <h3>&#128190; Backup</h3>
     <div class="note">Download a backup file now and then. It contains everything added online and on this computer, and can be restored on any computer.</div>
@@ -150,15 +151,11 @@
   </div>
   </div>
 </main>
-
 <footer>Logistics Tools &middot; Prepared by <b>Maruf Hasan</b><br><span id="ver" style="font-size:12px;"></span></footer>
-
 <script>
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
 window.onSharedStatus = function (msg, ok) { const el = $('state'); if (el) { el.textContent = '\u2601 ' + msg; el.style.color = ok ? '#2e8b57' : '#b45309'; } refresh(); };
-
 function drvRefresh() {
   const u = window.DRIVER_UPDATE; if (!u || !window.Shared) return;
   $('duId').textContent = u.id;
@@ -182,7 +179,6 @@ function applyDrivers() {
     refresh();
   });
 }
-
 function refresh() {
   drvRefresh();
   if (!window.Shared) { $('msg').textContent = 'schedule.js was not found. Keep it next to this page.'; return; }
@@ -200,7 +196,6 @@ function refresh() {
   $('list').innerHTML = '<table><tr><th>Pharmacy</th><th>Region</th><th>Driver</th><th>Status</th></tr>' +
     rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + (r[1].removed ? '<i>removed</i>' : esc(r[1].region)) + '</td><td>' + esc(r[1].driver || '') + '</td><td>' + (r[2] === 'online' ? '\u2601 online' : '\u23F3 waiting') + '</td></tr>').join('') + '</table>';
 }
-
 const ADMIN_PASSWORD = 'admin123';
 function adminShow(on) {
   $('adminArea').hidden = !on;
@@ -213,7 +208,6 @@ function adminToggle() {
   if (p === null) return;
   if (p === ADMIN_PASSWORD) adminShow(true); else alert('Wrong password');
 }
-
 function uploadBase() {
   if (!confirm('Copy the built-in list (' + Shared.baseCount() + ' pharmacies) into the Google Sheet? Existing sheet rows will not be changed.')) return;
   const box = $('upmsg');
@@ -229,9 +223,7 @@ function uploadBase() {
     refresh();
   }).catch(e => { box.style.color = '#b45309'; box.textContent = 'Failed: ' + e.message; });
 }
-
 const phCmp = (a, b) => { const n = x => { const m = String(x).match(/\d+/); return m ? parseInt(m[0], 10) : 1e9; }; return (n(a) - n(b)) || a.localeCompare(b); };
-
 function renderAll() {
   if (!window.Shared || !$('allList')) return;
   const m = Shared.merged();
@@ -245,9 +237,7 @@ function renderAll() {
   const regs = [...new Set(Object.values(m).map(v => v.region))].sort();
   $('regionList').innerHTML = regs.map(r => '<option value="' + esc(r) + '">').join('');
 }
-
 function say(text, ok) { const b = $('addRes'); b.style.color = ok === true ? '#2e8b57' : ok === false ? '#b45309' : '#566074'; b.textContent = text; }
-
 function addPharmacy() {
   const c = $('aCode').value.trim().toUpperCase();
   const r = $('aRegion').value.trim().toUpperCase();
@@ -263,7 +253,6 @@ function addPharmacy() {
   $('aCode').value = ''; $('aRegion').value = ''; $('aDriver').value = '';
   renderAll();
 }
-
 $('allList').addEventListener('click', e => {
   const t = e.target.closest('button[data-act]');
   if (!t) return;
@@ -279,19 +268,16 @@ $('allList').addEventListener('click', e => {
     renderAll();
   }
 });
-
 function saveKey() {
   Shared.setKey($('wkey').value);
   $('wkey').value = '';
   $('state').textContent = 'Key saved on this computer.';
   syncNow();
 }
-
 function syncNow() {
   $('state').textContent = 'Connecting...';
   Shared.sync().then(refresh);
 }
-
 function downloadBackup() {
   const blob = new Blob([Shared.exportJSON()], { type: 'application/json' });
   const a = document.createElement('a');
@@ -301,7 +287,6 @@ function downloadBackup() {
   document.body.appendChild(a); a.click(); a.remove();
   $('msg').textContent = 'Backup downloaded. Keep the file in a safe place (or send it to be added permanently).';
 }
-
 $('restore').addEventListener('change', e => {
   const f = e.target.files[0];
   if (!f) return;
@@ -317,7 +302,6 @@ $('restore').addEventListener('change', e => {
   fr.readAsText(f);
   e.target.value = '';
 });
-
 $('ver').innerHTML = 'Page v9 &middot; Data script ' + (window.SHARED_VERSION ? window.SHARED_VERSION + ' \u2714' : '<b style="color:#c0392b">OLD - schedule.js was not updated</b>');
 refresh();
 try { if (sessionStorage.getItem('idxAdmin') === '1') adminShow(true); } catch (e) {}
